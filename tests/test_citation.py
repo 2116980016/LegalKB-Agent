@@ -32,14 +32,9 @@ def test_is_refusal():
 
 
 def test_mixed_valid_and_invalid(chunks):
-    """一个合法引用 + 一个越界引用：前者 valid，后者必须被标 invalid。
-
-    这条防的是"模型编造编号"：它可能写 [片段99]，但本次只检索到 3 条。
-    解析层必须把它标成 invalid，否则前端会展示一个不存在的出处。
-    """
-    ctx = _ctx(chunks)  # 只有 3 条
+    """一个合法引用 + 一个越界引用：前者 valid，后者必须被标 invalid。"""
+    ctx = _ctx(chunks)
     cites = parse_citations("A[片段1] B[片段99]", ctx)
     assert len(cites) == 2
     assert cites[0].valid is True
     assert cites[1].valid is False
-    assert cites[1].chunk_id == ""

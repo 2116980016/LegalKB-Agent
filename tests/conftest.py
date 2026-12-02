@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -7,11 +8,19 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from rag.generate.llm import EchoLLM
-from rag.index.embeddings import HashEmbedding
-from rag.index.store import IndexStore
-from rag.ingest.splitter import split_parent_child
-from rag.pipeline import RAGPipeline
+# 测试必须自包含：不依赖本地 .env（否则换台机器 / CI 上会因为缺 fastembed、缺 Key 而挂），
+# 也不写真实的 data/index（避免污染你正在用的索引）。
+os.environ.setdefault("EMBEDDING_PROVIDER", "hash")
+os.environ.setdefault("EMBEDDING_DIM", "512")
+os.environ.setdefault("LLM_PROVIDER", "echo")
+os.environ.setdefault("INDEX_DIR", "data/index_test")
+os.environ.setdefault("CORPUS_PATH", "data/law.txt")
+
+from rag.generate.llm import EchoLLM  # noqa: E402
+from rag.index.embeddings import HashEmbedding  # noqa: E402
+from rag.index.store import IndexStore  # noqa: E402
+from rag.ingest.splitter import split_parent_child  # noqa: E402
+from rag.pipeline import RAGPipeline  # noqa: E402
 
 SAMPLE_DOCS = [
     {

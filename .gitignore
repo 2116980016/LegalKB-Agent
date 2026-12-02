@@ -21,3 +21,6 @@ data/index/
 
 # 本地模型权重（95MB，按需下载）
 .models/
+
+# 测试用索引（pytest 自动生成）
+data/index_test/
