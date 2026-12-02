@@ -146,7 +146,20 @@ def chat(req: ChatRequest) -> ChatResponse:
         latency_ms=answer.latency_ms,
         request_id=rid,
     )
+class RetrieveRequest(BaseModel):
+    question: str = Field(..., min_length=1, max_length=1000)
+    top_n: Optional[int] = Field(default=5, ge=1, le=20)
 
+
+@app.post("/api/retrieve", dependencies=[Depends(require_api_key)])
+def retrieve(req: RetrieveRequest) -> dict:
+    ctx = get_service().retrieve(req.question, top_n=req.top_n)
+    return {
+        "hits": [
+            {"chunk_id": h.chunk.id, "score": round(h.score, 4), "text": h.chunk.text[:200]}
+            for h in ctx.hits
+        ]
+    }
 
 @app.post("/api/chat/stream", dependencies=[Depends(require_api_key)])
 def chat_stream(req: ChatRequest) -> StreamingResponse:

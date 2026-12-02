@@ -43,17 +43,53 @@ def tokenize(text: str) -> list[str]:
             flush_word()
     flush_cjk()
     flush_word()
-    return tokens
+    return _drop_stopwords(tokens)
+
+
+# 中文虚词：不承载检索信息，却会制造噪声。
+# 尤其"看""我""想"这类字在语料里极少出现，IDF 反而很高，会盖过真正的关键词
+# （实测：查询"我想看第585条的原文"会召回第875条，而正确结果是第585条）。
+_STOP_SINGLE = set(
+    "的了吗呢吧啊呀是我你他她它这那和与及或在为对把被而从就也都很更最再又还只可会能要将个之其所请想问看说给让第条"
+)
+
+# 数字（法条编号）是强意图信号：查询里出现"585"时，它比任何二字词都更指向答案。
+_NUM_WEIGHT = 3.0
+_DIGITS = set("0123456789")
+
+
+def _drop_stopwords(tokens: list[str]) -> list[str]:
+    """丢弃单字虚词，以及包含虚词的二字组合。
+
+    - 只删虚词（的/了/我/想/看/第/条…），**不删实义单字**——"狗""岁"这类字
+      在短问句里就是唯一线索，删掉会直接召回失败（实测 q11 掉出前 3）；
+    - 二字组合若含虚词，多为跨词边界的垃圾（"条的""的原""看第"）。
+    """
+    kept: list[str] = []
+    for tok in tokens:
+        if len(tok) == 1 and tok in _STOP_SINGLE:
+            continue
+        if len(tok) == 2 and (tok[0] in _STOP_SINGLE or tok[1] in _STOP_SINGLE):
+            continue
+        kept.append(tok)
+    return kept
 
 
 class BM25:
     """标准 Okapi BM25。k1 控制词频饱和，b 控制文档长度归一化。"""
 
-    def __init__(self, corpus_tokens: Sequence[Sequence[str]], k1: float = 1.5, b: float = 0.75):
+    def __init__(
+        self,
+        corpus_tokens: Sequence[Sequence[str]],
+        k1: float = 1.5,
+        b: float = 0.75,
+        max_df_ratio: float = 0.5,
+    ):
         if not corpus_tokens:
             raise ValueError("语料为空")
         self.k1 = k1
         self.b = b
+        self.max_df_ratio = max_df_ratio
         self.doc_tokens: list[Counter] = [Counter(t) for t in corpus_tokens]
         self.doc_len: list[int] = [len(t) for t in corpus_tokens]
         self.avgdl = sum(self.doc_len) / max(len(self.doc_len), 1)
@@ -62,6 +98,7 @@ class BM25:
         df: Counter = Counter()
         for counter in self.doc_tokens:
             df.update(counter.keys())
+        self.df = df
         self.idf: dict[str, float] = {
             term: math.log(1 + (self.n_docs - freq + 0.5) / (freq + 0.5))
             for term, freq in df.items()
@@ -71,17 +108,30 @@ class BM25:
     def from_texts(cls, texts: Iterable[str], **kwargs) -> BM25:
         return cls([tokenize(t) for t in texts], **kwargs)
 
+    def _is_noise(self, term: str) -> bool:
+        """高频虚词过滤：出现在超过一半文档里的 token 不参与打分。
+
+        中文问句里"我/想/看/的/第/条"这类字会被切成 token，它们几乎每篇都有，
+        单个分数很低，但十几个加在一起会盖过一个真正的关键词（比如"585"）。
+        实测：查询"我想看第585条的原文"时，不过滤会召回第875条，过滤后正确召回第585条。
+        """
+        freq = self.df.get(term, 0)
+        return self.n_docs > 0 and freq / self.n_docs > self.max_df_ratio
+
     def score(self, query: str, doc_index: int) -> float:
         counter = self.doc_tokens[doc_index]
         dl = self.doc_len[doc_index]
         total = 0.0
         for term in tokenize(query):
+            if self._is_noise(term):
+                continue
             tf = counter.get(term, 0)
             if not tf:
                 continue
             idf = self.idf.get(term, 0.0)
             denom = tf + self.k1 * (1 - self.b + self.b * dl / self.avgdl)
-            total += idf * tf * (self.k1 + 1) / denom
+            weight = _NUM_WEIGHT if term.isdigit() else 1.0
+            total += weight * idf * tf * (self.k1 + 1) / denom
         return total
 
     def search(self, query: str, top_k: int = 10) -> list[tuple[int, float]]:

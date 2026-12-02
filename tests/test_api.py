@@ -45,3 +45,8 @@ def test_chat_stream_emits_sse(client):
 
 def test_stats_endpoint(client):
     assert "requests" in client.get("/api/stats").json()
+
+def test_retrieve_endpoint(client):
+    resp = client.post("/api/retrieve", json={"question": "违约金过高", "top_n": 3})
+    assert resp.status_code == 200
+    assert len(resp.json()["hits"]) == 3

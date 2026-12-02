@@ -1,18 +1,30 @@
 from rag.index.bm25 import BM25, tokenize
 
 
-def test_tokenize_adds_bigrams():
-    tokens = tokenize("违约金")
-    assert "违" in tokens
-    assert "违约" in tokens
-    assert "约金" in tokens
+def test_tokenize_drops_stopwords_keeps_content():
+    tokens = tokenize("我想看违约金")
+    assert "违约" in tokens and "约金" in tokens
+    # 虚词被过滤，实义字保留
+    assert "我" not in tokens and "想" not in tokens
+    assert "狗" in tokenize("邻居家的狗咬了我")
 
 
 def test_tokenize_breaks_at_punctuation():
     tokens = tokenize("你好，世界！")
-    assert "你好" in tokens and "世界" in tokens
+    assert "世界" in tokens
     # 标点处必须断开，不能跨标点组成 bigram
     assert "好世" not in tokens
+
+
+def test_number_token_is_kept_and_boosted():
+    """法条编号是强意图信号：数字必须保留，且排序时权重更高。"""
+    assert "585" in tokenize("我想看第585条的原文")
+    docs = [
+        "《民法典》第585条 当事人可以约定违约金。",
+        "《民法典》第875条 承揽合同的其他规定。",
+    ]
+    bm = BM25.from_texts(docs)
+    assert bm.search("第585条", top_k=1)[0][0] == 0
 
 
 def test_bm25_ranks_relevant_doc_first():

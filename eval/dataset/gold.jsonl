@@ -14,3 +14,6 @@
 {"id": "q14", "type": "unanswerable", "question": "在美国加州离婚，房产一般怎么分割？", "anchors": [], "note": "域外法，语料外"}
 {"id": "q15", "type": "unanswerable", "question": "醉酒驾驶机动车会被判几年？", "anchors": [], "note": "刑法，语料外"}
 {"id": "q16", "type": "unanswerable", "question": "工作日加班，加班费按工资的几倍计算？", "anchors": [], "note": "劳动法，语料外"}
+{"id": "q17", "type": "answerable", "question": "民法典第188条对诉讼时效是怎么规定的？", "anchors": ["第188条"], "note": "条号查询"}
+{"id": "q18", "type": "answerable", "question": "第1047条规定的结婚年龄是多少？", "anchors": ["第1047条", "二十二周岁"], "note": "条号查询"}
+{"id": "q19", "type": "answerable", "question": "我想看第585条的原文。", "anchors": ["第585条"], "note": "条号查询"}
